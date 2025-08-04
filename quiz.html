@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Quiz: The French Connection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .quiz-container {
+            min-height: 90vh;
+            max-width: 800px;
+            margin: 5vh auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .title-font {
+            font-family: 'Playfair Display', serif;
+        }
+        .slide {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            text-align: center;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        .option-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        .option-btn.correct {
+            background-color: #22c55e !important; /* Tailwind green-500 */
+            color: white;
+            border-color: #16a34a;
+        }
+        .option-btn.incorrect {
+            background-color: #ef4444 !important; /* Tailwind red-500 */
+            color: white;
+            border-color: #dc2626;
+        }
+        .option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+        #start-btn:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="quiz-container">
+
+        <!-- Start Slide -->
+        <div id="start-slide" class="slide">
+            <div class="text-center">
+                <h1 class="title-font text-5xl md:text-6xl font-bold text-blue-900">The French Connection</h1>
+                <p class="mt-4 text-lg text-gray-600">An Interactive Quiz on French Culture, History, and More!</p>
+                <img src="https://placehold.co/400x200/0055A4/FFFFFF?text=Bienvenue!&font=playfair-display" class="my-8 rounded-lg shadow-md mx-auto" alt="Welcome banner with French flag colors">
+                <div class="mt-8 w-full max-w-sm mx-auto">
+                    <label for="name-input" class="block text-gray-700 text-sm font-bold mb-2">Enter your name to begin:</label>
+                    <input type="text" id="name-input" placeholder="Your Name" class="shadow appearance-none border rounded-lg w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mb-4">
+                    <button id="start-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full text-xl transition-transform transform hover:scale-105" disabled>
+                        Start Quiz
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quiz Slide -->
+        <div id="quiz-slide" class="slide hidden">
+            <div id="progress-bar" class="w-full bg-gray-200 rounded-full h-2.5 mb-6">
+                <div id="progress-bar-inner" class="bg-blue-600 h-2.5 rounded-full" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between w-full text-sm text-gray-500 mb-4">
+                <span id="question-counter"></span>
+                <span id="score-counter">Score: 0</span>
+            </div>
+            <img id="question-image" src="" class="w-full max-w-md h-48 object-cover rounded-lg shadow-lg mb-6" alt="Question visual">
+            <h2 id="question-text" class="text-2xl md:text-3xl font-semibold text-gray-800 mb-8 min-h-[100px]"></h2>
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+                <!-- Options will be injected here -->
+            </div>
+            <button id="next-btn" class="mt-8 bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-12 rounded-full transition-transform transform hover:scale-105 hidden">
+                Next →
+            </button>
+        </div>
+
+        <!-- End Slide -->
+        <div id="end-slide" class="slide hidden">
+            <div class="text-center w-full">
+                <h1 class="title-font text-4xl md:text-5xl font-bold text-red-700">Félicitations, <span id="player-name"></span>!</h1>
+                <p class="mt-2 text-xl text-gray-600">You've completed the quiz!</p>
+                <div class="my-6 p-6 bg-blue-50 rounded-lg">
+                    <p class="text-2xl text-blue-900">Your Final Score:</p>
+                    <p id="final-score" class="text-7xl font-bold text-blue-600"></p>
+                </div>
+                <button id="restart-btn" class="mt-8 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full text-xl transition-transform transform hover:scale-105">
+                    Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const startSlide = document.getElementById('start-slide');
+            const quizSlide = document.getElementById('quiz-slide');
+            const endSlide = document.getElementById('end-slide');
+
+            const nameInput = document.getElementById('name-input');
+            const startBtn = document.getElementById('start-btn');
+            const nextBtn = document.getElementById('next-btn');
+            const restartBtn = document.getElementById('restart-btn');
+
+            const questionCounter = document.getElementById('question-counter');
+            const scoreCounter = document.getElementById('score-counter');
+            const questionImage = document.getElementById('question-image');
+            const questionText = document.getElementById('question-text');
+            const optionsContainer = document.getElementById('options-container');
+            
+            const playerNameDisplay = document.getElementById('player-name');
+            const finalScore = document.getElementById('final-score');
+            const progressBarInner = document.getElementById('progress-bar-inner');
+
+            // --- Sound Effects using Tone.js ---
+            let soundsReady = false;
+            let correctSound, incorrectSound;
+
+            function setupSounds() {
+                if (soundsReady || typeof Tone === 'undefined') return;
+                Tone.start();
+                correctSound = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.3, release: 1 } }).toDestination();
+                incorrectSound = new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.005, decay: 0.2, sustain: 0, release: 0.2 } }).toDestination();
+                soundsReady = true;
+            }
+
+            function playCorrectSound() { if (soundsReady) correctSound.triggerAttackRelease("C5", "8n"); }
+            function playIncorrectSound() { if (soundsReady) incorrectSound.triggerAttackRelease("C3", "8n"); }
+            
+            // --- Quiz Data (Beginner Friendly) ---
+            const questions = [
+                { q: "What is the capital of France?", o: ["Marseille", "Lyon", "Paris", "Nice"], a: "Paris", img: "monuments" },
+                { q: "What is a long, thin loaf of French bread called?", o: ["Croissant", "Baguette", "Brioche", "Sourdough"], a: "Baguette", img: "cuisine" },
+                { q: "In which city would you find the Eiffel Tower?", o: ["Lyon", "Marseille", "Paris", "Cannes"], a: "Paris", img: "monuments" },
+                { q: "What are the three colors of the French flag?", o: ["Green, White, Red", "Blue, White, Red", "Yellow, Black, Red", "Blue, White, Yellow"], a: "Blue, White, Red", img: "politics" },
+                { q: "Which of these is a famous crescent-shaped French pastry?", o: ["Macaron", "Éclair", "Croissant", "Pain au chocolat"], a: "Croissant", img: "cuisine" },
+                { q: "Which famous art museum is home to the Mona Lisa?", o: ["Musée d'Orsay", "Centre Pompidou", "The Louvre", "Musée Rodin"], a: "The Louvre", img: "monuments" },
+                { q: "Which of these is a famous French car brand?", o: ["Fiat", "Volkswagen", "Renault", "Ford"], a: "Renault", img: "facts" },
+                { q: "Who was a famous French general who became Emperor?", o: ["Louis XIV", "Charlemagne", "Charles de Gaulle", "Napoleon Bonaparte"], a: "Napoleon Bonaparte", img: "history" },
+                { q: "How do you say 'hello' in French?", o: ["Au revoir", "Merci", "Bonjour", "Oui"], a: "Bonjour", img: "language" },
+                { q: "What is the main national holiday in France, celebrated on July 14th?", o: ["New Year's Day", "Victory Day", "Labor Day", "Bastille Day"], a: "Bastille Day", img: "culture" },
+                { q: "Which iconic fashion designer is famous for the 'little black dress'?", o: ["Christian Dior", "Yves Saint Laurent", "Jean-Paul Gaultier", "Coco Chanel"], a: "Coco Chanel", img: "fashion" },
+                { q: "What is the currency of France?", o: ["Franc", "Lira", "Euro", "Mark"], a: "Euro", img: "politics" },
+                { q: "The famous cycling race held in France is called...", o: ["Giro d'Italia", "Vuelta a España", "Tour de France", "Paris-Roubaix"], a: "Tour de France", img: "culture" },
+                { q: "What does 'pomme' mean in English?", o: ["Pear", "Potato", "Apple", "Plum"], a: "Apple", img: "language" },
+                { q: "The region of Champagne is famous for producing what?", o: ["Red Wine", "Sparkling Wine", "Cheese", "Mustard"], a: "Sparkling Wine", img: "cuisine" },
+                { q: "Which of these perfumes is a famous French brand?", o: ["Calvin Klein", "Dolce & Gabbana", "Chanel No. 5", "Hugo Boss"], a: "Chanel No. 5", img: "perfumes" },
+                { q: "True or False: The Statue of Liberty was a gift to the USA from France.", o: ["True", "False"], a: "True", img: "history" },
+                { q: "Which river flows through Paris?", o: ["Rhône", "Loire", "Seine", "Garonne"], a: "Seine", img: "monuments" },
+                { q: "The comic book character Asterix, known for fighting the Romans, is from...", o: ["Belgium", "Italy", "Spain", "France"], a: "France", img: "culture" },
+                { q: "In French, what is a 'boulangerie'?", o: ["A cheese shop", "A bakery", "A butcher shop", "A wine cellar"], a: "A bakery", img: "cuisine" },
+                { q: "Which French city is famous for its glamorous film festival?", o: ["Paris", "Cannes", "Nice", "Marseille"], a: "Cannes", img: "culture" },
+                { q: "What is the most popular sport in France?", o: ["Rugby", "Tennis", "Cycling", "Football (Soccer)"], a: "Football (Soccer)", img: "culture" },
+                { q: "The famous cathedral in Paris with two large towers is called...", o: ["St. Peter's Basilica", "Westminster Abbey", "Notre-Dame", "Sacré-Cœur"], a: "Notre-Dame", img: "monuments" },
+                { q: "What type of pastry is a 'macaron'?", o: ["A layered cake", "A cream puff", "A meringue-based cookie", "A flaky turnover"], a: "A meringue-based cookie", img: "cuisine" },
+                { q: "Who was Joan of Arc?", o: ["A queen of France", "A French heroine and military leader", "A famous artist", "A philosopher"], a: "A French heroine and military leader", img: "history" },
+                { q: "How do you say 'thank you' in French?", o: ["S'il vous plaît", "Bonjour", "Excusez-moi", "Merci"], a: "Merci", img: "language" },
+                { q: "Which of these countries shares a border with France?", o: ["United Kingdom", "Portugal", "Germany", "Poland"], a: "Germany", img: "facts" },
+                { q: "The Palace of Versailles is famous for its Hall of Mirrors and magnificent...", o: ["Beaches", "Skyscrapers", "Gardens", "Mountains"], a: "Gardens", img: "monuments" },
+                { q: "Who is a famous French painter known for his Water Lilies series?", o: ["Vincent van Gogh", "Pablo Picasso", "Claude Monet", "Leonardo da Vinci"], a: "Claude Monet", img: "culture" },
+                { q: "What are 'crêpes'?", o: ["Thick waffles", "Thin pancakes", "Filled donuts", "Savory pies"], a: "Thin pancakes", img: "cuisine" },
+                { q: "True or False: France is the most visited country in the world by tourists.", o: ["True", "False"], a: "True", img: "facts" },
+                { q: "The entrance to the Louvre museum is marked by a large glass...", o: ["Sphere", "Cube", "Pyramid", "Dome"], a: "Pyramid", img: "monuments" },
+                { q: "The Tour de France is a race for what?", o: ["Cars", "Motorcycles", "Bicycles", "Runners"], a: "Bicycles", img: "culture" },
+                { q: "The south of France, known for its beautiful beaches, is called the...", o: ["English Channel", "French Riviera", "Atlantic Coast", "Normandy Shore"], a: "French Riviera", img: "facts" },
+                { q: "In French, what is a 'fromagerie'?", o: ["A wine shop", "A cheese shop", "A butcher", "A fish market"], a: "A cheese shop", img: "cuisine" },
+                { q: "How do you say 'goodbye' in French?", o: ["Bonjour", "Merci", "Au revoir", "Oui"], a: "Au revoir", img: "language" },
+                { q: "What is the famous French stew made with beef, vegetables, and red wine?", o: ["Ratatouille", "Bouillabaisse", "Beef Bourguignon", "Cassoulet"], a: "Beef Bourguignon", img: "cuisine" },
+                { q: "France is a country located on which continent?", o: ["Asia", "North America", "Africa", "Europe"], a: "Europe", img: "facts" },
+                { q: "What is the name of the French President's official residence?", o: ["The White House", "Buckingham Palace", "The Élysée Palace", "The Kremlin"], a: "The Élysée Palace", img: "politics" },
+                { q: "What does 'oui' mean in English?", o: ["No", "Maybe", "Yes", "Please"], a: "Yes", img: "language" }
+            ];
+            
+            const imageMap = {
+                monuments: "https://placehold.co/600x300/0055A4/FFFFFF?text=Monuments&font=playfair-display",
+                cuisine: "https://placehold.co/600x300/ED4135/FFFFFF?text=Cuisine&font=playfair-display",
+                history: "https://placehold.co/600x300/6c757d/FFFFFF?text=History&font=playfair-display",
+                culture: "https://placehold.co/600x300/00a651/FFFFFF?text=Culture&font=playfair-display",
+                facts: "https://placehold.co/600x300/f39c12/FFFFFF?text=Facts&font=playfair-display",
+                fashion: "https://placehold.co/600x300/9b59b6/FFFFFF?text=Fashion&font=playfair-display",
+                politics: "https://placehold.co/600x300/34495e/FFFFFF?text=Politics&font=playfair-display",
+                language: "https://placehold.co/600x300/1abc9c/FFFFFF?text=Language&font=playfair-display",
+                perfumes: "https://placehold.co/600x300/e74c3c/FFFFFF?text=Perfumes&font=playfair-display"
+            };
+
+            // --- State ---
+            let currentQuestionIndex = 0;
+            let score = 0;
+            let shuffledQuestions = [];
+            let playerName = '';
+
+            // --- Functions ---
+            function startQuiz() {
+                playerName = nameInput.value.trim();
+                if (!playerName) return; // Should not happen due to disabled button
+
+                setupSounds(); // Initialize audio context
+                shuffledQuestions = [...questions].sort(() => Math.random() - 0.5);
+                currentQuestionIndex = 0;
+                score = 0;
+                startSlide.classList.add('hidden');
+                endSlide.classList.add('hidden');
+                quizSlide.classList.remove('hidden');
+                loadQuestion();
+            }
+
+            function loadQuestion() {
+                optionsContainer.innerHTML = '';
+                nextBtn.classList.add('hidden');
+                const question = shuffledQuestions[currentQuestionIndex];
+                const progress = ((currentQuestionIndex + 1) / shuffledQuestions.length) * 100;
+                progressBarInner.style.width = `${progress}%`;
+                questionCounter.textContent = `Question ${currentQuestionIndex + 1} / ${shuffledQuestions.length}`;
+                scoreCounter.textContent = `Score: ${score}`;
+                questionText.textContent = question.q;
+                questionImage.src = imageMap[question.img] || imageMap['facts'];
+                questionImage.alt = `Visual for category: ${question.img}`;
+
+                question.o.forEach(optionText => {
+                    const button = document.createElement('button');
+                    button.textContent = optionText;
+                    button.className = "option-btn w-full bg-white border-2 border-gray-300 hover:bg-gray-100 text-gray-800 font-semibold py-3 px-4 rounded-lg";
+                    button.onclick = selectAnswer;
+                    optionsContainer.appendChild(button);
+                });
+            }
+
+            function selectAnswer(e) {
+                const selectedButton = e.target;
+                const correctAnswer = shuffledQuestions[currentQuestionIndex].a;
+
+                Array.from(optionsContainer.children).forEach(button => {
+                    button.disabled = true;
+                    if (button.textContent === correctAnswer) button.classList.add('correct');
+                });
+
+                if (selectedButton.textContent === correctAnswer) {
+                    score++;
+                    playCorrectSound();
+                } else {
+                    playIncorrectSound();
+                    selectedButton.classList.add('incorrect');
+                }
+                
+                scoreCounter.textContent = `Score: ${score}`;
+                nextBtn.classList.remove('hidden');
+            }
+
+            function nextQuestion() {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < shuffledQuestions.length) {
+                    quizSlide.style.animation = 'none';
+                    requestAnimationFrame(() => {
+                        quizSlide.style.animation = 'fadeIn 0.5s ease-in-out';
+                        loadQuestion();
+                    });
+                } else {
+                    showResults();
+                }
+            }
+
+            function showResults() {
+                quizSlide.classList.add('hidden');
+                endSlide.classList.remove('hidden');
+                
+                playerNameDisplay.textContent = playerName;
+                finalScore.textContent = `${score} / ${shuffledQuestions.length}`;
+            }
+            
+            function resetToStart() {
+                endSlide.classList.add('hidden');
+                startSlide.classList.remove('hidden');
+                nameInput.value = '';
+                startBtn.disabled = true;
+            }
+
+            // --- Event Listeners ---
+            nameInput.addEventListener('input', () => {
+                startBtn.disabled = nameInput.value.trim() === '';
+            });
+
+            startBtn.addEventListener('click', startQuiz);
+            nextBtn.addEventListener('click', nextQuestion);
+            restartBtn.addEventListener('click', resetToStart);
+        });
+    </script>
+</body>
+</html>
